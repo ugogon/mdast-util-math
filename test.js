@@ -3,6 +3,7 @@ import test from 'node:test'
 import {math} from 'micromark-extension-math'
 import {fromMarkdown} from 'mdast-util-from-markdown'
 import {mathFromMarkdown, mathToMarkdown} from 'mdast-util-math'
+import {toHast} from 'mdast-util-to-hast'
 import {toMarkdown} from 'mdast-util-to-markdown'
 
 test('core', async function (t) {
@@ -39,6 +40,7 @@ test('mathFromMarkdown', async function (t) {
                 type: 'inlineMath',
                 value: 'b',
                 data: {
+                  dollars: 1,
                   hName: 'code',
                   hProperties: {className: ['language-math', 'math-inline']},
                   hChildren: [{type: 'text', value: 'b'}]
@@ -82,6 +84,7 @@ test('mathFromMarkdown', async function (t) {
         meta: null,
         value: 'a',
         data: {
+          dollars: 2,
           hName: 'pre',
           hChildren: [
             {
@@ -111,6 +114,7 @@ test('mathFromMarkdown', async function (t) {
         meta: 'a&b&c',
         value: '',
         data: {
+          dollars: 2,
           hName: 'pre',
           hChildren: [
             {
@@ -142,6 +146,7 @@ test('mathFromMarkdown', async function (t) {
             type: 'inlineMath',
             value: 'a\nb\nb',
             data: {
+              dollars: 1,
               hName: 'code',
               hProperties: {className: ['language-math', 'math-inline']},
               hChildren: [{type: 'text', value: 'a\nb\nb'}]
@@ -161,9 +166,73 @@ test('mathFromMarkdown', async function (t) {
   })
 })
 
+test('mdast-util-to-hast', async function (t) {
+  await t.test(
+    'should turn math into `code`, `pre` elements',
+    async function () {
+      assert.deepEqual(
+        toHast(
+          fromMarkdown('$a$\n\n$$\nb\n$$', {
+            extensions: [math()],
+            mdastExtensions: [mathFromMarkdown()]
+          })
+        ),
+        {
+          type: 'root',
+          children: [
+            {
+              type: 'element',
+              tagName: 'p',
+              properties: {},
+              children: [
+                {
+                  type: 'element',
+                  tagName: 'code',
+                  properties: {className: ['language-math', 'math-inline']},
+                  children: [{type: 'text', value: 'a'}],
+                  position: {
+                    start: {line: 1, column: 1, offset: 0},
+                    end: {line: 1, column: 4, offset: 3}
+                  }
+                }
+              ],
+              position: {
+                start: {line: 1, column: 1, offset: 0},
+                end: {line: 1, column: 4, offset: 3}
+              }
+            },
+            {type: 'text', value: '\n'},
+            {
+              type: 'element',
+              tagName: 'pre',
+              properties: {},
+              children: [
+                {
+                  type: 'element',
+                  tagName: 'code',
+                  properties: {className: ['language-math', 'math-display']},
+                  children: [{type: 'text', value: 'b'}]
+                }
+              ],
+              position: {
+                start: {line: 3, column: 1, offset: 5},
+                end: {line: 5, column: 3, offset: 12}
+              }
+            }
+          ],
+          position: {
+            start: {line: 1, column: 1, offset: 0},
+            end: {line: 5, column: 3, offset: 12}
+          }
+        }
+      )
+    }
+  )
+})
+
 test('mathToMarkdown', async function (t) {
   await t.test('should serialize math (text)', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         {type: 'inlineMath', value: 'a'},
         {extensions: [mathToMarkdown()]}
@@ -175,7 +244,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should serialize math (text) with at least 2 dollars w/ `singleDollarTextMath: false`',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'inlineMath', value: 'a'},
           {extensions: [mathToMarkdown({singleDollarTextMath: false})]}
@@ -186,7 +255,7 @@ test('mathToMarkdown', async function (t) {
   )
 
   await t.test('should serialize math (text) w/o `value`', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         // @ts-expect-error: check how runtime handles `value` missing.
         {type: 'inlineMath'},
@@ -199,7 +268,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should serialize math (text) w/ two dollar signs when including a dollar',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'inlineMath', value: 'a \\$ b'},
           {extensions: [mathToMarkdown()]}
@@ -212,7 +281,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should serialize math (text) w/ padding when ending in a dollar sign',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'inlineMath', value: 'a \\$'},
           {extensions: [mathToMarkdown()]}
@@ -225,7 +294,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should serialize math (text) w/ padding when starting in a dollar sign',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'inlineMath', value: '$ a'},
           {extensions: [mathToMarkdown()]}
@@ -275,14 +344,14 @@ test('mathToMarkdown', async function (t) {
   )
 
   await t.test('should serialize math (flow)', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown({type: 'math', value: 'a'}, {extensions: [mathToMarkdown()]}),
       '$$\na\n$$\n'
     )
   })
 
   await t.test('should serialize math (flow) w/o `value`', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         // @ts-expect-error: check how runtime handles `value` missing.
         {type: 'math'},
@@ -293,7 +362,7 @@ test('mathToMarkdown', async function (t) {
   })
 
   await t.test('should serialize math (flow) w/ `meta`', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         // @ts-expect-error: check how runtime handles `value` missing.
         {type: 'math', meta: 'a'},
@@ -306,7 +375,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should serialize math (flow) w/ more dollars than occur together in `value`',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'math', value: '$$'},
           {extensions: [mathToMarkdown()]}
@@ -316,19 +385,8 @@ test('mathToMarkdown', async function (t) {
     }
   )
 
-  await t.test('should serialize math (flow) w/ `meta`', async function () {
-    assert.deepEqual(
-      toMarkdown(
-        // @ts-expect-error: check how runtime handles `value` missing.
-        {type: 'math', meta: 'a'},
-        {extensions: [mathToMarkdown()]}
-      ),
-      '$$a\n$$\n'
-    )
-  })
-
   await t.test('should escape `$` in phrasing', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         {type: 'paragraph', children: [{type: 'text', value: 'a $ b'}]},
         {extensions: [mathToMarkdown()]}
@@ -338,9 +396,22 @@ test('mathToMarkdown', async function (t) {
   })
 
   await t.test(
+    'should escape `$` in phrasing before other escapes',
+    async function () {
+      assert.equal(
+        toMarkdown(
+          {type: 'paragraph', children: [{type: 'text', value: '$[$$'}]},
+          {extensions: [mathToMarkdown()]}
+        ),
+        '\\$\\[\\$\\$\n'
+      )
+    }
+  )
+
+  await t.test(
     'should not escape a single dollar in phrasing w/ `singleDollarTextMath: false`',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'paragraph', children: [{type: 'text', value: 'a $ b'}]},
           {extensions: [mathToMarkdown({singleDollarTextMath: false})]}
@@ -353,7 +424,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should escape two dollars in phrasing w/ `singleDollarTextMath: false`',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'paragraph', children: [{type: 'text', value: 'a $$ b'}]},
           {extensions: [mathToMarkdown({singleDollarTextMath: false})]}
@@ -364,7 +435,7 @@ test('mathToMarkdown', async function (t) {
   )
 
   await t.test('should escape `$` around math (text)', async function () {
-    assert.deepEqual(
+    assert.equal(
       toMarkdown(
         {
           type: 'paragraph',
@@ -383,7 +454,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should not escape `$` at the start of a line',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {
             type: 'definition',
@@ -402,7 +473,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should escape `\\r`, `\\n` when in `meta` of math (flow)',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'math', meta: 'a\rb\nc', value: ''},
           {extensions: [mathToMarkdown()]}
@@ -415,7 +486,7 @@ test('mathToMarkdown', async function (t) {
   await t.test(
     'should escape `$` when in `meta` of math (flow)',
     async function () {
-      assert.deepEqual(
+      assert.equal(
         toMarkdown(
           {type: 'math', meta: 'a$b', value: ''},
           {extensions: [mathToMarkdown()]}
